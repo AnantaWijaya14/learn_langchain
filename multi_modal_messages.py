@@ -1,0 +1,65 @@
+import base64 
+import mimetypes
+from pathlib import Path 
+from tkinter import TclError, Tk, filedialog
+from langchain.messages import HumanMessage
+from langchain.agents import create_agent
+from langchain_groq import ChatGroq
+from dotenv import load_dotenv
+load_dotenv()
+
+def choose_image_file()->Path:
+    """Open a local file picker when no image path is passed on the command line. """
+    root = None 
+    try:
+        root = Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        filename = filedialog.askopenfilename(
+            title="choose an image",
+            filetypes = [
+                ("Images","*.png *.jpg *.jpeg *.webp"),
+                ('All files', "*.*"),
+            ],
+        )
+    except TclError:
+        filename = input("Image path: ").strip().strip('"').strip("'")
+    finally:
+        if root is not None:
+            root.destroy()
+
+    if not filename:
+        raise SystemExit('No Image Selected')
+
+    return Path(filename).expanduser()
+
+
+def image_to_data_url(image_path: Path)-> str:
+    image_path = image_path.expanduser().resolve()
+
+    if not image_path.is_file():
+        raise FileNotFoundError(f'Image Not Found: {image_path}')
+
+    mime_type, _ = mimetypes.guess_type(str(image_path))
+    if not mime_type or not mime_type.startswith("image/"):
+        raise ValueError(f"Not an image file: {image_path}")
+
+    image_b64 = base64.b64encode(image_path.read_bytes()).decode("utf-8")
+    return f"data:{mime_type};base64,{image_b64}"
+
+def build_image_message(image_path: Path) -> HumanMessage:
+    return HumanMessage(content=[
+        {'type': 'text', 'text': 'tell me what is the image about'},
+        {'type': 'image_url', 'image_url': {'url': image_to_data_url(image_path)}},
+    ])
+
+model = ChatGroq(model = 'qwen/qwen3.8-27b')
+agent = create_agent(model=model)
+image_path = choose_image_file()
+message = build_image_message(image_path)
+
+
+response = agent.invoke(
+    {'messages': [message]}
+    )
+print(response['messages'][-1].content)

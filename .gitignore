@@ -1,0 +1,11 @@
+__pychace__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# virtual environments
+.venv
+
+.env
